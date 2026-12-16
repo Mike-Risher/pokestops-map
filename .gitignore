@@ -1,0 +1,5 @@
+node_modules/
+.pnpm-store/
+chrome-profile/
+showcase-data*.json
+showcase-data*.json.tmp

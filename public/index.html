@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Showcase Cell Map</title>
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">LOCAL RESEARCH TOOL</div>
+        <h1>Showcase Cell Map</h1>
+      </div>
+      <div class="header-actions">
+        <span id="connectionBadge" class="badge offline"><i></i>Browser not connected</span>
+        <button id="fitAllStops" class="button quiet" type="button" disabled>Fit saved stops</button>
+        <a class="button quiet" href="/api/export.geojson">Export GeoJSON</a>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar">
+        <section class="panel setup-panel">
+          <div class="section-heading"><span class="step">1</span><h2>Choose the center</h2></div>
+          <form id="addressForm" class="address-form">
+            <label for="address">Street address</label>
+            <div class="input-row"><input id="address" placeholder="7316 SW 3rd Ave, Portland, OR" autocomplete="street-address"><button class="button secondary" type="submit">Find</button></div>
+          </form>
+          <div class="divider"><span>or use coordinates</span></div>
+          <form id="coordForm" class="coords-form">
+            <label>Latitude <input id="latitude" inputmode="decimal" placeholder="45.471484" required></label>
+            <label>Longitude <input id="longitude" inputmode="decimal" placeholder="-122.681428" required></label>
+            <button class="button primary full" type="submit">Set center and radius</button>
+          </form>
+          <label class="radius-field" for="radiusKm">Search radius from center (km)<input id="radiusKm" type="number" min="0" max="10" step="any" value="2"></label>
+          <p class="fineprint">Address lookup uses OpenStreetMap Nominatim. Your address is sent to that service for geocoding.</p>
+          <div id="centerLabel" class="center-label">No center selected yet.</div>
+        </section>
+
+        <section class="panel capture-panel">
+          <div class="section-heading"><span class="step">2</span><h2>Collect map data</h2></div>
+          <p>Open a dedicated Chrome window, sign in to Pokémon GO, then pan across the outlined cells. GraphQL responses are read locally as the map loads.</p>
+          <button id="startCapture" class="button primary full" disabled>Open map and start capture</button>
+          <div class="capture-metrics">
+            <div><strong id="responseCount">0</strong><span>GraphQL responses</span></div>
+            <div><strong id="stopCount">0</strong><span>stops in included cells</span></div>
+          </div>
+          <div id="captureHint" class="capture-hint">Choose a center before opening the map.</div>
+          <div id="activity" class="activity" aria-live="polite"></div>
+        </section>
+
+        <section class="panel cells-panel">
+          <div class="section-heading"><span class="step">3</span><h2>Review cells</h2></div>
+          <p class="subtle">A cell is included when its boundary touches the search circle. Every captured stop in an included cell appears here, even if it is outside the circle.</p>
+          <div id="cellList" class="cell-list"><div class="empty-state">Set a center to find cells intersecting the search circle.</div></div>
+        </section>
+      </aside>
+
+      <section class="map-shell" aria-label="PokéStop and S2 map">
+        <div id="map"></div>
+        <div class="map-legend"><span><i class="legend-square center"></i>Center cell</span><span><i class="legend-square neighbor"></i>Included level 14 cells</span><span><i class="legend-dot stop"></i>PokéStop</span><span><i class="legend-dot confirmed">★</i>Confirmed showcase</span><span><i class="legend-ring"></i>Search radius</span></div>
+        <div id="mapHint" class="map-hint">Choose a center to draw the level 14 cells touching the search circle.</div>
+      </section>
+    </main>
+    <script src="/vendor/leaflet/leaflet.js"></script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

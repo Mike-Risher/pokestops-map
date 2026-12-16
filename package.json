@@ -1,0 +1,15 @@
+{
+  "name": "showcase-cell-map",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local Pokémon GO showcase candidate map with level 14 S2 cells",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "leaflet": "1.9.4",
+    "playwright-core": "1.41.2",
+    "s2js": "1.44.0"
+  }
+}
