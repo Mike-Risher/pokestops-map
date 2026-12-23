@@ -1,0 +1,12 @@
+node_modules/
+.pnpm-store/
+chrome-profile/
+showcase-data*.json
+showcase-data*.json.tmp
+
+game-profile/
+scan-progress.json*
+
+
+scan-coverage.json*
+backups/
