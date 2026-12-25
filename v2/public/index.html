@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Showcase Cell Map v2</title>
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">SHOWCASE  /  V2</div>
+        <h1>Showcase Cell Map</h1>
+      </div>
+      <div class="header-actions">
+        <span id="topProgress"></span><span id="connectionBadge" class="badge offline"><i></i>Browser not connected</span>
+        <button id="fitAllStops" class="button quiet" type="button" disabled>Fit saved stops</button>
+        <a class="button quiet" href="/api/export.geojson">Export GeoJSON</a>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar">
+        <section class="panel"><div class="section-heading"><span class="step">1</span><h2>Open Pokémon GO</h2></div><p>Sign in and leave the game open. V2 selects PokéStops and uses your saved center if available.</p><button id="startCapture" class="button primary full">Open game map</button></section><section class="panel setup-panel">
+          <div class="section-heading"><span class="step">2</span><h2>Choose the center</h2></div>
+          <form id="addressForm" class="address-form">
+            <label for="address">Street address or city</label>
+            <div class="input-row"><input id="address" placeholder="Street address or city" autocomplete="street-address"><button class="button secondary" type="submit">Find</button></div>
+          </form>
+          <div class="divider"><span>or use coordinates</span></div>
+          <form id="coordForm" class="coords-form">
+            <label>Latitude <input id="latitude" inputmode="decimal" placeholder="Latitude" required></label>
+            <label>Longitude <input id="longitude" inputmode="decimal" placeholder="Longitude" required></label>
+            <button class="button primary full" type="submit">Set center and radius</button>
+          </form>
+          <label class="radius-field" for="radiusKm">Search radius from center (km)<input id="radiusKm" type="number" min="0" max="10" step="any" value="2"></label>
+          <p class="fineprint">Address lookup uses OpenStreetMap Nominatim. Your address is sent to that service for geocoding.</p>
+          <div id="centerLabel" class="center-label">No center selected yet.</div>
+        </section>
+
+        <section class="panel capture-panel">
+          <div class="section-heading"><span class="step">3</span><h2>Scan whole cells</h2></div>
+          <p id="zoomInfo">Connect to read the game map zoom.</p>
+          <button class="button secondary full" id="calibrate">Check zoom</button>
+          <div class="input-row" style="margin-top:10px"><button class="button primary" id="scan">Auto Scan</button><button class="button quiet" id="pause">Pause</button><button class="button quiet" id="stop">Stop</button></div>
+          <p id="lastIssue" class="fineprint"></p><progress style="width:100%;margin-top:12px;accent-color:#00866b" id="progress" max="1" value="0"></progress>
+          <p id="summary"></p><p id="historyCount"></p>
+          <div class="input-row"><button class="button secondary" id="fitHistory">Show scan history</button><button class="button quiet" id="fitTarget">Fit target</button></div><p id="scanStatus" aria-live="polite"></p>
+          <p class="fineprint">Green means every planned view was visited, including empty cells. Yellow dots require one saved stop, full cell coverage and a matching scan response.</p>
+          <div class="capture-metrics">
+            <div><strong id="responseCount">0</strong><span>GraphQL responses</span></div>
+            <div><strong id="stopCount">0</strong><span>stops in included cells</span></div>
+          </div>
+          <div id="captureHint" class="capture-hint">Open the game map to begin.</div>
+          <div id="activity" class="activity" aria-live="polite"></div>
+        </section>
+
+        <section class="panel cells-panel">
+          <div class="section-heading"><span class="step">4</span><h2>Review cells</h2></div>
+          <p class="subtle">A cell is included when its boundary touches the search circle. Every captured stop in an included cell appears here, even if it is outside the circle.</p>
+          <div id="cellList" class="cell-list"><div class="empty-state">Set a center to find cells intersecting the search circle.</div></div>
+        </section>
+      </aside>
+
+      <section class="map-shell" aria-label="PokéStop and S2 map">
+        <div id="map"></div>
+        <div class="map-legend" aria-label="Map legend">
+          <strong>Map legend</strong>
+          <span><i class="legend-dot inferred"></i>Inferred showcase</span>
+          <span><i class="legend-dot confirmed"></i>Confirmed showcase</span>
+          <span><i class="legend-dot stop"></i>PokéStop</span>
+          <span><i class="legend-square"></i>Unvisited</span>
+          <span><i class="legend-square partial"></i>Partial</span>
+          <span><i class="legend-square covered"></i>Visited this run</span>
+          <span><i class="legend-square historical"></i>Previously scanned</span>
+          <span><i class="legend-square center"></i>Center outline</span>
+          <span><i class="legend-square grid"></i>Outside target</span>
+          <span><i class="legend-ring"></i>Search radius</span>
+        </div>
+        <div id="mapHint" class="map-hint">Choose a center to draw the level 14 cells touching the search circle.</div>
+      </section>
+    </main>
+    <!-- Load Leaflet first because the dashboard module reads the global L when it initializes. -->
+    <script src="/vendor/leaflet/leaflet.js"></script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
+
+
+
