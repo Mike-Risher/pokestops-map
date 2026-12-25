@@ -10,6 +10,8 @@ const viewportGridLayer = L.featureGroup().addTo(map);
 const layer = L.featureGroup().addTo(map);
 const $ = selector => document.querySelector(selector);
 let state = null;
+// Live snapshots arrive while the user types. Preserve pending field edits until the
+// server accepts the new search area.
 const edited=new Set();
 for(const id of ['radiusKm','latitude','longitude','address']) $('#'+id).oninput=()=>edited.add(id);
 let centeredOnce = false;
@@ -102,6 +104,8 @@ function render(stateValue, fit = false) {
     : (state.cells.length ? `${visibleStops().length} saved stop(s) restored in these cells. Open the dedicated map browser to add more.` : 'Open the game map to begin.');
   $('#captureHint').classList.remove('error');
   renderActivity(capture.messages || []);
+  // Refresh the evidence sets before drawing markers and cards so both use the same
+  // inference snapshot.
   renderScan(state.scan || {}); drawMap(fit);
   drawViewportGrid();
   renderCells();
@@ -127,6 +131,8 @@ function drawMap(fit) {
   layer.clearLayers();
   const stopsByToken = groupStops();
   const targets=new Set(state.cells.map(c=>c.token));
+  // Draw history outside the target too. A token shared by both layers gets only the
+  // active polygon and its click handler.
   const older=[...previous.values()].filter(c=>!targets.has(c.token));
   for (const cell of [...older,...state.cells]) {
     const historical=previous.get(cell.token);
@@ -189,6 +195,8 @@ function updateMapHint() {
 async function drawViewportGrid() {
   viewportGridLayer.clearLayers();
   const bounds = map.getBounds();
+  // Pans can overlap in-flight requests. Ignore an older grid if a newer request has
+  // already started.
   const sequence = ++gridRequestSequence;
   let result;
   try {
@@ -260,6 +268,8 @@ function revealCell(token) {
     card.scrollIntoView({ block: 'center' });
     return;
   }
+  // Both rectangles use viewport coordinates. Subtract their tops to get a relative
+  // scroll distance without moving the map.
   const offset = card.getBoundingClientRect().top - sidebar.getBoundingClientRect().top;
   sidebar.scrollBy({ top: offset - Math.max(12, (sidebar.clientHeight - card.offsetHeight) / 2) });
 }
@@ -267,6 +277,8 @@ function revealCell(token) {
 function renderCells() {
   const container = $('#cellList');
   container.replaceChildren();
+  // Temporarily show a clicked history cell in the sidebar without adding it to the
+  // active scan or export.
   const historical = state.cells.some(c => c.token === selectedToken)
     ? null : previous.get(selectedToken);
   const cells = historical ? [historical, ...state.cells] : state.cells;
@@ -351,6 +363,8 @@ function renderScan(s){
 }
 for(const id of ['scan','pause','stop','calibrate'])$('#'+id).onclick=async()=>{
   try{
+    // Submit pending coordinates and the action together so the scan cannot start against
+    // the previous center.
     if((id==='scan'||id==='calibrate')&&edited.size){
       const point=edited.has('address') ? await api('/api/geocode',{address:$('#address').value.trim()})
         : (edited.has('latitude')||edited.has('longitude')) ? {lat:Number($('#latitude').value),lng:Number($('#longitude').value)}

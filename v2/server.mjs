@@ -27,6 +27,7 @@ function loadState() {
   try {
     const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     const center = parsed.center || null;
+    // Zero is a valid radius for a point search. Only missing values use the default.
     const radiusMeters = Number(parsed.radiusMeters ?? 2000);
     const cells = center ? cellsTouchingCircle(center.lat, center.lng, radiusMeters) : (parsed.cells || []);
     return { center, radiusMeters, cells, stops: parsed.stops || [], updatedAt: parsed.updatedAt || null };
@@ -35,6 +36,8 @@ function loadState() {
 
 function persist() {
   state.updatedAt = new Date().toISOString();
+  // Replace the old file only after the full JSON snapshot has been written, so readers
+  // never see a partial write.
   const tmp = `${DATA_FILE}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
   fs.renameSync(tmp, DATA_FILE);
@@ -44,6 +47,8 @@ function snapshot() {
   return { ...state, scan:scan.status(), capture: { ...captureStatus, messages: captureStatus.messages.slice(-30) } };
 }
 
+// Each event carries a full snapshot so a reconnecting dashboard can recover without
+// replaying earlier events.
 function broadcast(event, data = snapshot()) {
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const res of streams) res.write(payload);
@@ -108,6 +113,8 @@ function setCenter(lat, lng, label, radiusMeters = 2000) {
   return cells;
 }
 
+// Map results and detail responses nest records differently. Collect names by ID
+// separately because a name may arrive without coordinates.
 function extractStops(root) {
   const found = [];
   const nameById = new Map();
@@ -146,6 +153,8 @@ function applyGraphqlPayload(payload) {
     return 0;
   }
   const { found, nameById } = extractStops(payload);
+  // Overlapping views repeat stop IDs. Merge into existing records so a repeat capture
+  // retains manual confirmation.
   const index=new Map(state.stops.map(s=>[s.id,s])); let changed = false;
   for (const item of found) {
     const cellToken = tokenFor(item.lat, item.lng);
@@ -175,6 +184,8 @@ async function attachPage(page) {
     captureStatus.lastResponseAt = new Date().toISOString();
     try {
       const payload = await response.json();
+      // Save incidental stops too. The scanner separately checks which cells can count as
+      // response evidence.
       const captured = applyGraphqlPayload(payload);
       if(payload.data?.realityChannelMapObjectsByS2Cells)scan.record(response.request(),payload,extractStops(payload).found);
       if (captured) message(`GraphQL response contained ${captured} PokéStop record(s); ${visibleStopCount()} unique stop(s) are in the included cells.`);
@@ -211,6 +222,8 @@ async function startBrowser() {
 
   if (browser) {scan.command('locate');return {connected:true,reused:true}}
   let launched = false;
+  // A dedicated game window can outlive the server. Reuse its debugging connection to
+  // preserve the login across restarts.
   if (!(await canReachCdp())) {
     const executable = findChrome();
     if (!executable) throw new Error('Chrome or Edge was not found. Set SHOWCASE_CHROME_PATH to its executable path, then restart the local app.');
@@ -245,6 +258,8 @@ async function startBrowser() {
   if (!page) page = await context.newPage();
   if (!/pokemongo\.com/i.test(page.url())) await page.goto('https://pokemongo.com/en/map').catch(() => {});
   message('Connected. Sign in to the game to enable the PokéStops layer.');
+  // The browser may connect before sign-in finishes. Wait for the embedded map before
+  // trying to select the layer and center it.
   const initialize=async()=>{
     for(let i=0;i<300 && browser && !page.isClosed();i++){
       if(gamePage(page)&&page.frames().some(f=>f.url().includes('pokemongo.com'))){
@@ -321,12 +336,16 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const stop = state.stops.find(item => item.id === body.id);
       if (!stop) return json(res, 404, { error: 'PokéStop not found.' });
+      // Enforce one manual confirmation per cell. Inferred markers are computed by the UI
+      // and never stored as confirmations.
       for (const item of state.stops) if (item.cellToken === stop.cellToken) item.showcase = false;
       stop.showcase = body.selected !== false;
       persist(); broadcast('state'); return json(res, 200, snapshot());
     }
     if (req.method === 'GET' && url.pathname === '/api/export.geojson') {
       const features = [];
+      // Export whole target cells, including stops beyond the circle. GeoJSON rings repeat
+      // the first point and use longitude first.
       const activeCellTokens = new Set(state.cells.map(cell => cell.token));
       for (const cell of state.cells) {
         features.push({ type: 'Feature', properties: { kind: 's2-cell', token: cell.token, level: 14, center: cell.isCenter, distanceToCellCenterMeters: cell.centerDistanceMeters, searchRadiusMeters: state.radiusMeters }, geometry: { type: 'Polygon', coordinates: [[...cell.corners.map(([lat, lng]) => [lng, lat]), [cell.corners[0][1], cell.corners[0][0]]]] } });

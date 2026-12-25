@@ -1,5 +1,7 @@
 import { r1, s1, s2 } from 's2js';
 
+// Keep the 64-bit cell ID as text across JSON boundaries. Leaflet expects each corner
+// in latitude, longitude order.
 export function makeCell(id) {
   const cell = s2.Cell.fromCellID(id);
   const corners = [];
@@ -14,6 +16,8 @@ export function makeCell(id) {
   };
 }
 
+// Use the level 14 ancestor so every stop in the same showcase cell shares one lookup
+// key.
 export function tokenFor(lat, lng) {
   const id = s2.cellid.parent(s2.cellid.fromLatLng(s2.LatLng.fromDegrees(Number(lat), Number(lng))), 14);
   return s2.cellid.toToken(id);
@@ -42,7 +46,11 @@ export function cellsTouchingCircle(lat, lng, radiusMeters = 2000) {
   const queued = new Set([String(originId)]);
   const included = [];
   const centerToken = s2.cellid.toToken(originId);
+  // The extra 3 km bounds the neighbor walk. A cell center may lie outside the radius
+  // even when its edge touches the circle.
   const searchLimit = radius + 3000;
+  // Allow one centimeter for rounding at a tangent before converting the angle to a
+  // squared chord on the unit sphere.
   const radiusRadians = (radius + 0.01) / EARTH_METERS;
   const maximumChordSquared = (2 * Math.sin(radiusRadians / 2)) ** 2;
 
@@ -72,10 +80,14 @@ export function cellsForBounds(bounds, maxCells = 3000) {
   const longitudeSpan = east - west;
   if (!(north > south) || !(longitudeSpan > 0) || longitudeSpan >= 120) return { cells: [], tooMany: true, estimatedCells: Infinity };
   const area = EARTH_METERS ** 2 * (Math.sin(north * rad) - Math.sin(south * rad)) * (longitudeSpan * rad);
+  // Estimate grid cost before enumerating cells. Six cube faces each split four ways per
+  // level. Actual cell areas vary.
   const averageLevel14Area = (4 * Math.PI * EARTH_METERS ** 2) / (6 * (4 ** 14));
   const estimatedCells = Math.ceil(area / averageLevel14Area);
   if (estimatedCells > maxCells * 0.6) return { cells: [], tooMany: true, estimatedCells };
 
+  // Leaflet can report longitudes beyond a single world copy. Normalize the endpoints
+  // after measuring the visible span.
   const normalizeLongitude = degree => {
     let value = degree % 360;
     if (value > 180) value -= 360;

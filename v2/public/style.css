@@ -31,6 +31,7 @@ input:focus { outline: 2px solid #a7c8f3; border-color: var(--blue); }
 .popup { min-width: 200px; }.popup-title { font-weight: 750; margin-bottom: 5px; }.popup small { display: block; color: #728096; margin: 3px 0 7px; }.popup label { margin-bottom: 3px; }.popup input { height: 31px; font-size: 12px; }.popup .button { margin-top: 5px; width: 100%; min-height: 30px; font-size: 11px; }
 .empty-state { color: #8b97a6; font-size: 12px; padding: 10px 2px; }
 @media (max-width: 850px) { .layout { grid-template-columns: 340px minmax(0,1fr); }.topbar { padding: 0 14px; } }
+/* On small screens the page scrolls instead of the sidebar. The cell selection handler checks this overflow setting. */
 @media (max-width: 650px) { .topbar { height: auto; min-height: 68px; gap: 8px; flex-wrap: wrap; padding: 10px 12px; }.header-actions { gap: 7px; }.layout { display: flex; flex-direction: column-reverse; height: auto; min-height: 0; }.map-shell { height: 52vh; min-height: 320px; }.sidebar { overflow: visible; }.map-legend { bottom: 12px; left: 8px; gap: 6px; }.map-hint { top: 8px; } }
 #topProgress {font-size: 12px; color: #147b60; font-weight: 650}
 #summary, #scanStatus {font-weight: 600; color: #264c61}
@@ -46,6 +47,7 @@ input:focus { outline: 2px solid #a7c8f3; border-color: var(--blue); }
 .legend-square.grid {border:1px solid #40566d;background:transparent}
 #lastIssue:not(:empty){color:#98352f;overflow-wrap:anywhere}
 
+/* Reserve a separate row for the legend so it cannot intercept clicks on the Leaflet canvas. */
 .map-shell {display:flex;flex-direction:column}
 .map-shell #map {position:relative;flex:1;min-height:0}
 .map-shell .map-legend {order:-1;position:static;width:100%;max-width:none;align-items:center;gap:8px 16px;background:white;border:0;border-bottom:1px solid #ccd5df;border-radius:0;padding:10px 14px;font-size:12px}

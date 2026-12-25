@@ -10,9 +10,13 @@ export function scanner(getBrowser,state,notify,file,connect=camera){
   const errorFile=file+'.error';
   let interruption=fs.existsSync(errorFile)?fs.readFileSync(errorFile,'utf8'):'';
   const seen=new Set(),samples=new Map();
+  // Only resume a route for the same center and radius. A label change alone does not
+  // affect the route.
   const key=()=>JSON.stringify([state.center?.lat,state.center?.lng,state.radiusMeters]);
   if(fs.existsSync(file)){
     const saved=JSON.parse(fs.readFileSync(file,'utf8'));
+    // Replay the checkpoint in case the process exited between saving progress and
+    // updating the separate history file.
     history.remember(saved);
     if(saved.plan && !saved.startedAt)saved.startedAt=fs.statSync(file).mtime.toISOString();
     if(saved.key===key()){job=saved;note='Restored scan progress.'}
@@ -28,6 +32,8 @@ export function scanner(getBrowser,state,notify,file,connect=camera){
     const evidence=new Set(job?.seen);
     const geo=coverage(plan,done);
     const covered=geo.covered;
+    // The game can return rows beyond the target. Restrict inference evidence to cells
+    // whose planned visits are complete.
     const cellsWithResponseEvidence = covered.filter(token => evidence.has(token));
     return {history:history.list(),running,note,interruption,diagnostics,done:done.size,total:plan.length,
       cellsWithResponseEvidence,covered,partial:geo.partial,
@@ -41,6 +47,7 @@ export function scanner(getBrowser,state,notify,file,connect=camera){
     if(!input||!Array.isArray(rows))return;
     const level=input.s2CellLevel;
     if(![14,15].includes(level))return;
+    // Limit matching to the PokéStop cells requested by this particular GraphQL operation.
     const ids=new Set(input.sourcesByS2Cells.filter(c=>c.sources.some(s=>s.dropTypes?.includes('PGO_POKESTOP'))).map(c=>c.s2CellId));
     if(!ids.size)return;
     const sample=samples.get(level)||{ids:new Set(),stops:new Map()};
@@ -48,9 +55,13 @@ export function scanner(getBrowser,state,notify,file,connect=camera){
       if(!Array.isArray(row.mapObjectsByType))continue;
       const id=BigInt(row.s2CellId);
       if(s2.cellid.level(id)<level)continue;
+      // Responses can contain finer cells than the request. Compare their ancestors at the
+      // requested level using exact 64-bit IDs.
       const parent=s2.cellid.parent(id,level);
       if(!ids.has(String(parent)))continue;
       sample.ids.add(String(parent));
+      // Level 15 samples are for zoom calibration. Only level 14 requests contribute to the
+      // scan evidence set.
       if(level===14)seen.add(s2.cellid.toToken(parent));
     }
     for(const stop of stops)sample.stops.set(stop.id,stop);
@@ -62,6 +73,8 @@ export function scanner(getBrowser,state,notify,file,connect=camera){
     diagnostics=v.label;
     if(v.limited)throw Error('The game is showing limited results. Check zoom before resuming.');
     const start=Date.now();
+    // Allow a burst of map responses to finish. A quiet interval alone cannot prove that a
+    // cell returned data.
     while(Date.now()-last<850&&Date.now()-start<6000)await delay(200);
     if(blocked)throw Error('Game request declined. Check the game window before resuming.');
     return v;
@@ -82,6 +95,8 @@ export function scanner(getBrowser,state,notify,file,connect=camera){
       await visit(cam,target,16);
       const wide=samples.get(14),fine=samples.get(15);
       if(!wide||!fine)return update('Insufficient fresh data to compare zooms. Try again in a populated area.');
+      // Zoom 17 covers a smaller area. Compare only detailed stops within cells that also
+      // returned rows at zoom 16.
       const common=[...fine.stops.values()].filter(s=>wide.ids.has(String(s2.cellid.parent(s2.cellid.fromLatLng(s2.LatLng.fromDegrees(s.lat,s.lng)),14))));
       const missing=common.filter(s=>!wide.stops.has(s.id)).length;
       if(!common.length)return update('No stops in the shared sample. Check a busier location.');
@@ -95,12 +110,16 @@ export function scanner(getBrowser,state,notify,file,connect=camera){
     }
     job.retried??=[];
     job.seen.forEach(t=>seen.add(t));
+    // View indices refer to the saved plan. Rebuilding it after a resize could make the
+    // same index point somewhere else.
     const done=new Set(job.done);
     function checkpoint(){
       job.done=[...done];job.seen=[...seen];save();notify();
     }
     async function position(v){
       const view=await visit(cam,v,16);
+      // A smaller viewport could leave gaps between the original centers. Stop before
+      // recording that view as complete.
       if(view.w<job.w*.91||view.h<job.h*.91)
         throw Error('Map shrank. Restore its size and resume, or stop and start a new scan.');
     }
@@ -112,6 +131,8 @@ export function scanner(getBrowser,state,notify,file,connect=camera){
       done.add(i);
       checkpoint();
     }
+    // Retry each missing cell once, including across restarts. A missing row can be a
+    // cache hit or a genuinely empty area.
     const missing=state.cells.filter(c=>!seen.has(c.token)&&!job.retried.includes(c.token));
     for(const [i,cell] of missing.entries()){
       if(cancel)return;
@@ -132,6 +153,8 @@ export function scanner(getBrowser,state,notify,file,connect=camera){
     update(result);
   }
   function command(action){
+    // Cancellation is cooperative. An in-flight move can finish before the loop checks the
+    // flag. Only Stop discards the route.
     if(action==='pause'||action==='stop'){
       cancel=action;
       if(!running&&action==='stop'){job=null;save();update('Stopped. Captured stops retained.')}

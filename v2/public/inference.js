@@ -7,6 +7,8 @@ export function createInference({ covered, cellsWithResponseEvidence, previous }
     return previous.get(token)?.matched === true;
   }
 
+  // One incidentally captured stop is insufficient. Require evidence from a completed
+  // visit before displaying a yellow marker.
   function canInfer(token, stopCount) {
     if (stopCount !== 1) return false;
     return hasResponseEvidence(token);

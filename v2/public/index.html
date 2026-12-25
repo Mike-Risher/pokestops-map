@@ -81,6 +81,7 @@
         <div id="mapHint" class="map-hint">Choose a center to draw the level 14 cells touching the search circle.</div>
       </section>
     </main>
+    <!-- Load Leaflet first because the dashboard module reads the global L when it initializes. -->
     <script src="/vendor/leaflet/leaflet.js"></script>
     <script type="module" src="/app.js"></script>
   </body>
